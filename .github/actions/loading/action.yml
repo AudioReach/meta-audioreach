@@ -118,9 +118,11 @@ runs:
     - name: Set the build commands
       id: set-build-command
       uses: actions/github-script@v7
+      env:
+        BUILD_MATRIX: ${{ steps.set-matrix.outputs.build_matrix }}
       with:
         script: |
-          const matrix = JSON.parse('${{ steps.set-matrix.outputs.build_matrix }}');
+          const matrix = JSON.parse(process.env.BUILD_MATRIX);
           // Get first entry's build commands
           const defaultCommands = matrix[0].build_commands;
           
@@ -132,12 +134,14 @@ runs:
 
     - name: Update Summary
       shell: bash
+      env:
+        BUILD_MATRIX: ${{ steps.set-matrix.outputs.build_matrix }}
       run: |
         echo "## Build Matrix" >> "$GITHUB_STEP_SUMMARY"
         echo "| Selector | Machine Name | KAS File | KAS Basename | IMAGE_NAME| TEST_ENABLED |" >> "$GITHUB_STEP_SUMMARY"
         echo "|---------|--------------|----------|--------------|--------------|------------|" >> "$GITHUB_STEP_SUMMARY"
 
-        build_matrix='${{ steps.set-matrix.outputs.build_matrix }}'
+        build_matrix="$BUILD_MATRIX"
 
         echo "$build_matrix" | jq -c '.[]' | while read -r entry; do
           selector=$(echo "$entry" | jq -r '.selector')

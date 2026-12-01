@@ -44,8 +44,9 @@ jobs:
     steps:
       - id: filter
         shell: bash
+        env:
+          MATRIX: ${{ needs.load_parameters.outputs.build_matrix }}
         run: |
-          MATRIX='${{ needs.load_parameters.outputs.build_matrix }}'
           echo "RAW build_matrix:"
           echo "$MATRIX"
           echo "Validating JSON..."
