@@ -51,15 +51,19 @@ runs:
   steps:
     - name: Initialize env (MACHINE, file list)
       shell: bash
+      env:
+        INPUT_MACHINE_NAME: ${{ inputs.machine_name }}
+        INPUT_KAS_FILE: ${{ inputs.kas_file }}
+        INPUT_BUILD_TYPE: ${{ inputs.build_type }}
       run: |
         #!/bin/bash
         set -e
-        echo "MACHINE=${{ inputs.machine_name }}" >> $GITHUB_ENV
-        KAS_BASE="$(basename "${{ inputs.kas_file }}")"
+        echo "MACHINE=${INPUT_MACHINE_NAME}" >> $GITHUB_ENV
+        KAS_BASE="$(basename "${INPUT_KAS_FILE}")"
         ARTIFACT_KEY="${KAS_BASE%.*}"
         echo "ARTIFACT_KEY=${ARTIFACT_KEY}" >> $GITHUB_ENV
         echo "ARTIFACT_KEY_BASENAME=${ARTIFACT_KEY}" >> $GITHUB_ENV
-        filepath="${{ github.workspace }}/${{ inputs.machine_name }}_${{ inputs.build_type }}_${ARTIFACT_KEY}_file_list.txt"
+        filepath="${GITHUB_WORKSPACE}/${INPUT_MACHINE_NAME}_${INPUT_BUILD_TYPE}_${ARTIFACT_KEY}_file_list.txt"
         echo "filepath=${filepath}" >> $GITHUB_ENV
         : > "$filepath"
 
@@ -105,16 +109,24 @@ runs:
         SSTATE_CACHE_MOUNT: ${{ steps.sstate_cache.outputs.mount_args }}
         SSTATE_DIR_HOST: ${{ steps.sstate_cache.outputs.sstate_dir }}
         DL_DIR_HOST: ${{ steps.sstate_cache.outputs.dl_dir }}
+        INPUT_BUILD_TYPE: ${{ inputs.build_type }}
+        INPUT_DOCKER_CPUS: ${{ inputs.docker_cpus }}
+        INPUT_DOCKER_MEMORY: ${{ inputs.docker_memory }}
+        INPUT_DOCKER_IMAGE: ${{ inputs.docker_image }}
+        INPUT_KAS_FILE: ${{ inputs.kas_file }}
+        INPUT_BITBAKE_THREADS: ${{ inputs.bitbake_threads }}
+        INPUT_PARALLEL_MAKE: ${{ inputs.parallel_make }}
+        INPUT_BUILD_COMMAND: ${{ inputs.build_command }}
       run: |
         #!/bin/bash
         set -e
-        filepath="${{ github.workspace }}/${{ env.MACHINE }}_${{ inputs.build_type }}_${{ env.ARTIFACT_KEY }}_file_list.txt"
+        filepath="${GITHUB_WORKSPACE}/${MACHINE}_${INPUT_BUILD_TYPE}_${ARTIFACT_KEY}_file_list.txt"
         echo "filepath=${filepath}" >> $GITHUB_ENV
         touch $filepath
         USER_ID=$(id -u)
         GROUP_ID=$(id -g)
         USER=$(whoami)
-        WORKSPACE=${{ github.workspace }}/..
+        WORKSPACE=${GITHUB_WORKSPACE}/..
         USER_HOME="/home/$USER"
         echo "::group::$(printf '__________ %-100s' 'build' | tr ' ' _)"
         docker run \
@@ -124,20 +136,20 @@ runs:
           -w ${USER_HOME}/workspace \
           ${SSTATE_CACHE_MOUNT} \
           --privileged \
-          --cpus=${{ inputs.docker_cpus }} \
-          --memory=${{ inputs.docker_memory }} \
+          --cpus=${INPUT_DOCKER_CPUS} \
+          --memory=${INPUT_DOCKER_MEMORY} \
           --ulimit nofile=1048576:1048576 \
-          ${{ inputs.docker_image }} \
+          ${INPUT_DOCKER_IMAGE} \
           bash -c "
             set -e
-            kas shell ${{ inputs.kas_file }} -c '
+            kas shell ${INPUT_KAS_FILE} -c '
               umask 022
-              export BB_NUMBER_THREADS=\"${{ inputs.bitbake_threads }}\"
-              export PARALLEL_MAKE=\"${{ inputs.parallel_make }}\"
-              export CARGO_BUILD_JOBS=\"${{ inputs.bitbake_threads }}\"
+              export BB_NUMBER_THREADS=\"${INPUT_BITBAKE_THREADS}\"
+              export PARALLEL_MAKE=\"${INPUT_PARALLEL_MAKE}\"
+              export CARGO_BUILD_JOBS=\"${INPUT_BITBAKE_THREADS}\"
               ${SSTATE_DIR_HOST:+export SSTATE_DIR=\"${SSTATE_DIR_HOST}\"}
               ${DL_DIR_HOST:+export DL_DIR=\"${DL_DIR_HOST}\"}
-              ${{ inputs.build_command }}
+              ${INPUT_BUILD_COMMAND}
             '
           "
         echo "::endgroup::"
@@ -145,18 +157,21 @@ runs:
     - name: Create tar archive for the build
       if: ${{ inputs.build_type == 'flat_build' }}
       shell: bash
+      env:
+        INPUT_KAS_FILE: ${{ inputs.kas_file }}
+        INPUT_IMAGE_NAME: ${{ inputs.image_name }}
       run: |
         #!/bin/bash
         set -ex
-        KAS_FILE="${{ inputs.kas_file }}"
+        KAS_FILE="${INPUT_KAS_FILE}"
         KAS_FILE="${KAS_FILE##*/}"
         KAS_FILE="${KAS_FILE%.*}"
-        IMAGE_NAME="${{ inputs.image_name }}"
-        MACHINE=${{ env.MACHINE }}
+        IMAGE_NAME="${INPUT_IMAGE_NAME}"
+        MACHINE="${MACHINE}"
         
         cd ..
         BUILD_DIR=build
-        PUB_DIR=${{ github.workspace }}/pub/${MACHINE}/flat_build
+        PUB_DIR=${GITHUB_WORKSPACE}/pub/${MACHINE}/flat_build
         mkdir -p "$PUB_DIR"
         
         cd "$BUILD_DIR/tmp/deploy/images/${IMAGE_NAME}"
@@ -166,14 +181,14 @@ runs:
           # For Raspberry Pi
           if [ -f "${IMAGE_NAME}-${MACHINE}.tar.bz2" ]; then
             cp "${IMAGE_NAME}-${MACHINE}.tar.bz2" "$PUB_DIR/${IMAGE_NAME}-${KAS_FILE}.tar.bz2"
-            echo "${PUB_DIR}/${IMAGE_NAME}-${KAS_FILE}.tar.bz2" >> ${{ env.filepath }}
+            echo "${PUB_DIR}/${IMAGE_NAME}-${KAS_FILE}.tar.bz2" >> "$filepath"
           
           fi
         else
           # For QCOM devices
           
           cp "qcom-multimedia-proprietary-image-${IMAGE_NAME}.rootfs.qcomflash.tar.gz" "$PUB_DIR/qcom-multimedia-proprietary-image-${KAS_FILE}.rootfs.qcomflash.tar.gz"
-          echo "${PUB_DIR}/qcom-multimedia-proprietary-image-${KAS_FILE}.rootfs.qcomflash.tar.gz" >> ${{ env.filepath }}
+          echo "${PUB_DIR}/qcom-multimedia-proprietary-image-${KAS_FILE}.rootfs.qcomflash.tar.gz" >> "$filepath"
 
         fi
         
@@ -183,13 +198,15 @@ runs:
     - name: copy the sdk to the pub directory
       if: ${{ inputs.build_type == 'sdk_build' }}
       shell: bash
+      env:
+        INPUT_KAS_FILE: ${{ inputs.kas_file }}
       run: |
         #!/bin/bash
         set -ex
-        KAS_FILE="${{ inputs.kas_file }}"
+        KAS_FILE="${INPUT_KAS_FILE}"
         KAS_FILE="${KAS_FILE##*/}"
         KAS_FILE="${KAS_FILE%.*}"
-        MACHINE="${{ env.MACHINE }}"
+        MACHINE="${MACHINE}"
         
         cd ..
         cd build/tmp/deploy/sdk/
@@ -211,10 +228,10 @@ runs:
           exit 1
         fi
         
-        PUB_DIR=${{ github.workspace }}/pub/${{ env.MACHINE }}/sdk_build
+        PUB_DIR=${GITHUB_WORKSPACE}/pub/${MACHINE}/sdk_build
         mkdir -p $PUB_DIR
         cp $sdk_file $PUB_DIR/sdk-${KAS_FILE}.sh
-        echo "${PUB_DIR}/sdk-${KAS_FILE}.sh" >> ${{ env.filepath }}
+        echo "${PUB_DIR}/sdk-${KAS_FILE}.sh" >> "$filepath"
         ls -larth $PUB_DIR
         echo "SDK artifacts created in $PUB_DIR"
 
@@ -232,11 +249,16 @@ runs:
 
     - name: Update Summary
       shell: bash
+      env:
+        INPUT_IMAGE_NAME: ${{ inputs.image_name }}
+        INPUT_KAS_FILE: ${{ inputs.kas_file }}
+        INPUT_BUILD_TYPE: ${{ inputs.build_type }}
+        INPUT_BUILD_COMMAND: ${{ inputs.build_command }}
       run: |
-        echo "## Build Summary for ${{ env.MACHINE }}" >> $GITHUB_STEP_SUMMARY
+        echo "## Build Summary for ${MACHINE}" >> $GITHUB_STEP_SUMMARY
         echo '### :rocket: Build Successful!' >> $GITHUB_STEP_SUMMARY
-        echo "- Machine: ${{ env.MACHINE }}" >> $GITHUB_STEP_SUMMARY
-        echo "- Image: ${{ inputs.image_name }}" >> $GITHUB_STEP_SUMMARY
-        echo "- Config File: ${{ inputs.kas_file }}" >> $GITHUB_STEP_SUMMARY
-        echo "- Build Type: ${{ inputs.build_type }}" >> $GITHUB_STEP_SUMMARY
-        echo "- Build Command: ${{ inputs.build_command }}" >> $GITHUB_STEP_SUMMARY
+        echo "- Machine: ${MACHINE}" >> $GITHUB_STEP_SUMMARY
+        echo "- Image: ${INPUT_IMAGE_NAME}" >> $GITHUB_STEP_SUMMARY
+        echo "- Config File: ${INPUT_KAS_FILE}" >> $GITHUB_STEP_SUMMARY
+        echo "- Build Type: ${INPUT_BUILD_TYPE}" >> $GITHUB_STEP_SUMMARY
+        echo "- Build Command: ${INPUT_BUILD_COMMAND}" >> $GITHUB_STEP_SUMMARY
