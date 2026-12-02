@@ -8,8 +8,12 @@ PV = "0.0+git"
 SRC_URI = "git://git@github.com/Audioreach/audioreach-graphmgr.git;protocol=https;branch=master"
 SRC_URI     += "file://agm_server.service"
 SRC_URI     += "file://agm-dbus.conf"
+# wrynose carries tinycompress 1.2.13, whose compress_ops use 32-bit
+# get_hpointer/get_tstamp arguments; master needs the 64-bit ones.
+SRC_URI     += "file://0001-Revert-Fix-datatype-mismatch-in-agm_compress_plugin.patch"
 
 DEPENDS = "glib-2.0 tinyalsa audioreach-graphservices audioreach-conf"
+DEPENDS:append:qcom = " tinycompress"
 
 # Add dbus to DEPENDS only if --with-no-ipc is NOT in EXTRA_OECONF
 DEPENDS:append = "${@bb.utils.contains('EXTRA_OECONF', '--with-no-ipc', '', ' dbus', d)}"
@@ -24,7 +28,7 @@ SOLIBS = ".so*"
 FILES_SOLIBSDEV = ""
 INSANE_SKIP:${PN} += "dev-so"
 
-FILES:${PN} += "${libdir}/alsa-lib/*"
+FILES:${PN} += "${libdir}/alsa-lib/* ${libdir}/tinycompress-lib/*"
 
 do_install:append () {
     if ${@bb.utils.contains('EXTRA_OECONF', '--with-no-ipc', 'false', 'true', d)}; then
@@ -38,7 +42,8 @@ do_install:append () {
 SYSTEMD_SERVICE:${PN} = "${@bb.utils.contains('EXTRA_OECONF', '--with-no-ipc', '', 'agm_server.service', d)}"
 RM_WORK_EXCLUDE += "${PN}"
 
-PACKAGECONFIG[are_on_apps] = "--with-are-on-apps, --without-are-on-apps, audioreach-engine"
-PACKAGECONFIG[use_default_acdb_path] = "--with-use-default-acdb-path, --without-use-default-acdb-path"
+PACKAGECONFIG[are_on_apps]              = "--with-are-on-apps, --without-are-on-apps, audioreach-engine"
+PACKAGECONFIG[use_default_acdb_path]    = "--with-use-default-acdb-path, --without-use-default-acdb-path"
+PACKAGECONFIG[ipc_dbus]                 = "--with-ipc_dbus, --without-ipc_dbus, dbus"
 
 inherit autotools pkgconfig

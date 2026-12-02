@@ -52,10 +52,41 @@ on:
         required: false
         type: boolean
         default: true
+      report_sha:
+        description: >-
+          Commit to report the test result on as a commit status, usually the
+          PR head. The status is not reported when empty. The caller needs to
+          grant statuses write permission.
+        required: false
+        type: string
+        default: ""
+      status_context:
+        description: Context of the commit status
+        required: false
+        type: string
+        default: LAVA tests
     secrets:
       LAVATOKEN:
         required: true
 jobs:
+ report_pending:
+    name: Report tests as pending
+    if: ${{ inputs.report_sha != '' }}
+    runs-on: ubuntu-latest
+    permissions:
+      statuses: write
+    steps:
+      - name: Post pending status on the commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ inputs.report_sha }}
+          CONTEXT: ${{ inputs.status_context }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh api "repos/${GITHUB_REPOSITORY}/statuses/${SHA}" \
+            -f state=pending -f context="${CONTEXT}" \
+            -f description="Tests are running" -f target_url="${RUN_URL}"
+
  submit_lava:
     runs-on:
       group: GHA-AudioReach-SelfHosted-RG
@@ -156,6 +187,38 @@ jobs:
           fail_action_on_failure: ${{ inputs.fail_on_test_failure }}
           run_id: ${{ github.run_id }}
           run_attempt: ${{ github.run_attempt }}
+
+      # The submit step stops waiting when the run is cancelled, for
+      # example by a newer commit of the PR, but the LAVA job keeps its
+      # place in the queue or its board. Cancel it.
+      - name: Cancel the LAVA job left behind
+        if: ${{ always() && steps.lava_submit.outcome != 'success' }}
+        timeout-minutes: 3
+        shell: bash
+        env:
+          LAVA_TOKEN: ${{ secrets.LAVATOKEN }}
+          LAVA_URL: ${{ inputs.lava_url }}
+        run: |
+          for DETAILS in "${GITHUB_WORKSPACE}"/test-job-*.json; do
+            [ -f "${DETAILS}" ] || continue
+            JOB_ID="${DETAILS##*/test-job-}"
+            JOB_ID="${JOB_ID%.json}"
+            case "${JOB_ID}" in ''|*[!0-9]*) continue ;; esac
+            JOB_API="https://${LAVA_URL}/api/v0.2/jobs/${JOB_ID}"
+            STATE=$(curl -sS --fail --retry 2 --max-time 30 \
+              -H "Authorization: Token ${LAVA_TOKEN}" "${JOB_API}/" |
+              python3 -c 'import json, sys; print(json.load(sys.stdin)["state"])')
+            case "${STATE}" in
+            Submitted|Scheduling|Scheduled|Running)
+              echo "Canceling ${STATE} job https://${LAVA_URL}/scheduler/job/${JOB_ID}"
+              curl -sS --fail-with-body --retry 2 --max-time 30 \
+                -H "Authorization: Token ${LAVA_TOKEN}" "${JOB_API}/cancel/"
+              ;;
+            *)
+              echo "Leaving ${STATE} job https://${LAVA_URL}/scheduler/job/${JOB_ID}"
+              ;;
+            esac
+          done
   
  publish-test-summary:
     name: "Publish Tests Summary"
@@ -204,3 +267,24 @@ jobs:
             echo "### $(basename "$f")" >> "$GITHUB_STEP_SUMMARY"
             cat "$f" >> "$GITHUB_STEP_SUMMARY"
           done
+
+ report_result:
+    name: Report tests result
+    needs: [report_pending, submit_lava]
+    if: ${{ always() && inputs.report_sha != '' }}
+    runs-on: ubuntu-latest
+    permissions:
+      statuses: write
+    steps:
+      - name: Post final status on the commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ inputs.report_sha }}
+          CONTEXT: ${{ inputs.status_context }}
+          RESULT: ${{ needs.submit_lava.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ "${RESULT}" = "success" ]; then STATE=success; else STATE=failure; fi
+          gh api "repos/${GITHUB_REPOSITORY}/statuses/${SHA}" \
+            -f state="${STATE}" -f context="${CONTEXT}" \
+            -f description="Tests finished: ${STATE}" -f target_url="${RUN_URL}"

@@ -6,6 +6,13 @@ on:
     types:
       - completed
 
+# Cancel the LAVA tests of an older commit of a PR once any newer build
+# of the PR completes; the test workflow then cancels the LAVA job.
+# Runs for other events are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.workflow_run.event == 'pull_request' && format('{0}-{1}', github.event.workflow_run.head_repository.full_name, github.event.workflow_run.head_branch) || github.run_id }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
   actions: read
@@ -148,6 +155,7 @@ jobs:
       contents: read
       checks: write
       pull-requests: write
+      statuses: write
     uses: Audioreach/meta-audioreach/.github/workflows/test.yml@wrynose
     secrets:
       LAVATOKEN: ${{ secrets.LAVATOKEN }}
@@ -155,3 +163,4 @@ jobs:
       build_matrix: ${{ needs.prepare_matrix.outputs.test_matrix }}
       build_urls: ${{ needs.prepare_matrix.outputs.build_urls }}
       testplan: ${{ github.event.workflow_run.name == 'post_merge_build' && 'post-merge' || 'pre-merge' }}
+      report_sha: ${{ github.event.workflow_run.head_sha }}
