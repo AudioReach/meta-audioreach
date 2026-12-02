@@ -9,7 +9,7 @@ SRC_URI = "git://github.com/AudioReach/audioreach-kernel.git;protocol=https;bran
            file://audioreach.rules \
            file://asoc-blacklist.conf \
     "
-SRCREV = "3bf9b7b9ad19e108c3a5bc4d091a1acba72655da"
+SRCREV = "e55470c620f7f9b45a56f8ec8622a30995d260ec"
 
 PV = "0.0+git"
 
