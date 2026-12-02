@@ -1,0 +1,45 @@
+From f1c26181cb0e855f53539efa844577883e4214d8 Mon Sep 17 00:00:00 2001
+From: Sairamreddy Bojja <sbojja@qti.qualcomm.com>
+Date: Wed, 2 Dec 2026 10:36:13 +0530
+Subject: [PATCH] Revert "Fix datatype mismatch in agm_compress_plugin"
+
+This reverts commit 5894430590088e2bbcd8727f6882ece641ec6d4c.
+
+That commit changes the get_hpointer/get_tstamp callbacks to take
+unsigned long long * to match the compress_ops of the newer tinycompress
+used on master (1.2.16). The wrynose branch still ships tinycompress
+1.2.13, whose compress_ops declare both callbacks with unsigned int *,
+so the 64-bit signatures are incompatible pointer types and the AGM
+tinycompress plugin fails to build.
+
+Restore the 32-bit signatures for wrynose only.
+
+Upstream-Status: Inappropriate [wrynose carries tinycompress 1.2.13, master needs the 64-bit signatures from tinycompress 1.2.16]
+
+Signed-off-by: Sairamreddy Bojja <sbojja@qti.qualcomm.com>
+---
+ plugins/tinyalsa/src/agm_compress_plugin.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/plugins/tinyalsa/src/agm_compress_plugin.c b/plugins/tinyalsa/src/agm_compress_plugin.c
+index 71cb348..acd39c4 100644
+--- a/plugins/tinyalsa/src/agm_compress_plugin.c
++++ b/plugins/tinyalsa/src/agm_compress_plugin.c
+@@ -458,7 +458,7 @@ int agm_compress_tstamp(void *data,
+ }
+ 
+ int agm_compress_get_tstamp(void *data,
+-                        unsigned long long *samples, unsigned int *sampling_rate)
++                        unsigned int *samples, unsigned int *sampling_rate)
+ {
+     struct agm_compress_priv *priv = data;
+     struct snd_compr_tstamp ktstamp;
+@@ -498,7 +498,7 @@ static int agm_compress_avail(void *data,
+ }
+ 
+ int agm_compress_get_hpointer(void *data,
+-                unsigned long long *avail, struct timespec *tstamp)
++                unsigned int *avail, struct timespec *tstamp)
+ {
+         struct agm_compress_priv *priv = data;
+         struct snd_compr_avail kavail;

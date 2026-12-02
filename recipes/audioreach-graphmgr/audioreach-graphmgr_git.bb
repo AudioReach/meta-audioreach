@@ -8,6 +8,9 @@ PV = "0.0+git"
 SRC_URI = "git://git@github.com/Audioreach/audioreach-graphmgr.git;protocol=https;branch=master"
 SRC_URI     += "file://agm_server.service"
 SRC_URI     += "file://agm-dbus.conf"
+# wrynose carries tinycompress 1.2.13, whose compress_ops use 32-bit
+# get_hpointer/get_tstamp arguments; master needs the 64-bit ones.
+SRC_URI     += "file://0001-Revert-Fix-datatype-mismatch-in-agm_compress_plugin.patch"
 
 DEPENDS = "glib-2.0 tinyalsa audioreach-graphservices audioreach-conf"
 DEPENDS:append:qcom = " tinycompress"
