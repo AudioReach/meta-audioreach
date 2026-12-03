@@ -3,9 +3,8 @@ SUMMARY = "AudioReach Graph Manager"
 LICENSE = "BSD-3-Clause"
 LIC_FILES_CHKSUM = "file://LICENSE;md5=ef516c5438f1b599326a5e207572f477"
 
-SRCREV = "2efd063bb36d7923fdfe45bf1ed051bec1809e75"
-PV = "0.0+git"
-SRC_URI = "git://git@github.com/Audioreach/audioreach-graphmgr.git;protocol=https;branch=master"
+SRCREV = "75c68c7222c3d94a7ccebfd560367e8ee1e1b00c"
+SRC_URI = "git://git@github.com/Audioreach/audioreach-graphmgr.git;protocol=https;branch=master;tag=v${PV}"
 SRC_URI     += "file://agm_server.service"
 SRC_URI     += "file://agm-dbus.conf"
 # wrynose carries tinycompress 1.2.13, whose compress_ops use 32-bit
