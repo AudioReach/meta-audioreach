@@ -261,11 +261,9 @@ jobs:
             exit 0
           fi
 
-          echo "## LAVA Test Job Summaries" >> "$GITHUB_STEP_SUMMARY"
           for f in "${files[@]}"; do
-            echo "" >> "$GITHUB_STEP_SUMMARY"
-            echo "### $(basename "$f")" >> "$GITHUB_STEP_SUMMARY"
             cat "$f" >> "$GITHUB_STEP_SUMMARY"
+            echo "" >> "$GITHUB_STEP_SUMMARY"
           done
 
  report_result:

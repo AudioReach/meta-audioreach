@@ -118,7 +118,7 @@ runs:
               
               test_results = {}
               
-              if job_state == "Finished" and job_health == "Complete":
+              if job_state == "Finished":
                   suites_data = fetch_job_suites(job_id)
                   if not suites_data:
                       return None
@@ -150,12 +150,14 @@ runs:
                                       'url': job_url
                                   }
                       else:
+                          # boot is what the login action reported, not the mere existence of the suite
+                          login = [t.get('result') for t in tests if t.get('name') == 'login-action']
                           test_results['boot'] = {
-                              'result': 'pass',
+                              'result': login[0] if login else ('pass' if job_health == 'Complete' else 'fail'),
                               'url': job_url
                           }
               else:
-                print(f"  Skipping - Job not finished or not complete")
+                print(f"  Skipping - Job not finished")
               
 
               print(f"  Total test results collected: {len(test_results)}")
@@ -163,7 +165,8 @@ runs:
               return {
                   'device_type': job_device_type,
                   'test_results': test_results,
-                  'job_id': job_id
+                  'job_id': job_id,
+                  'job_url': job_url
               }
           
           def generate_summary_table(job_results, summary_file):
@@ -186,8 +189,7 @@ runs:
               # Header
               header = "| Test |"
               for job_file, job_info in job_results:
-                  device_type = job_info['device_type']
-                  header += f" {device_type} |"
+                  header += f" [{job_info['device_type']} #{job_info['job_id']}]({job_info['job_url']}) |"
               lines.append(header)
               
               # Separator
@@ -219,7 +221,7 @@ runs:
                           
                           row += f" [{checkmark}]({test_url}) |"
                       else:
-                          row += f" :no_entry_sign: |"
+                          row += f" [:no_entry_sign:]({job_url}) |"
                   
                   lines.append(row)
               
