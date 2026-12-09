@@ -7,9 +7,8 @@ LIC_FILES_CHKSUM = "file://LICENSE;md5=51110a366f598bc0b8f8e59141a18efb"
 SRCPROJECT = "git://github.com/AudioReach/audioreach-pal.git"
 SRCBRANCH  = "master"
 
-SRCREV = "c1fd9c918e0b3b77cddbfdf86a645747e4bc0bb7"
-PV = "0.0+git"
-SRC_URI  = "${SRCPROJECT};protocol=https;branch=${SRCBRANCH}"
+SRCREV = "2dc195dad24126878bc1b7dad927d3d0a70b32b6"
+SRC_URI  = "${SRCPROJECT};protocol=https;branch=${SRCBRANCH};tag=v${PV}"
 
 inherit autotools pkgconfig systemd
 
