@@ -5,15 +5,15 @@ allowing flexible deployment of audio algorithms and efficient hardware utilizat
 LICENSE = "GPL-2.0-only"
 LIC_FILES_CHKSUM = "file://LICENSE;md5=d683615f65309f6c050cbd1bb2b3c575"
 
-SRC_URI = "git://github.com/AudioReach/audioreach-kernel.git;protocol=https;branch=master \
+SRC_URI = "git://github.com/AudioReach/audioreach-kernel.git;protocol=https;branch=master;tag=v${PV} \
            file://audioreach.rules \
            file://asoc-blacklist.conf \
     "
-SRCREV = "2695c8f4070c6ac7f1bee0979d5df64ae0cb272d"
-
-PV = "0.0+git"
+SRCREV = "9b23d8c3f3796a9c85ed909b2cf3eea1d7bd344b"
 
 inherit module
+
+PROVIDES += "audioreach-kernel-headers"
 
 MAKE_TARGETS = "modules"
 
@@ -26,7 +26,14 @@ do_install:append() {
     install -m 0644 ${UNPACKDIR}/audioreach.rules ${D}${sysconfdir}/udev/rules.d/
     install -d ${D}${sysconfdir}/modprobe.d
     install -m 0644 ${UNPACKDIR}/asoc-blacklist.conf ${D}${sysconfdir}/modprobe.d/
+
+    install -d ${D}${includedir}/linux
+    cp -fr ${S}/include/uapi/linux/* ${D}${includedir}/linux
 }
+
+PACKAGES =+ "${PN}-headers"
+
+FILES:${PN}-headers = "${includedir}/linux"
 
 FILES:${PN} += "${sysconfdir}/udev/rules.d/audioreach.rules"
 FILES:${PN} += "${sysconfdir}/modprobe.d/asoc-blacklist.conf"
