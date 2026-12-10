@@ -28,6 +28,19 @@ PACKAGECONFIG[mdsp_proc] = "--with-mdsp-proc, --without-mdsp-proc"
 
 PACKAGECONFIG:append:shikra-evk = " mdsp_proc"
 
+# ATS Media Control Service (MCS) for ARC/QACT real time calibration: builds
+# libmcs.so, which libar-ats dlopen()s at runtime. libmcs reads
+# mixer_paths_<card>.xml and mcs_defs_<card>.xml from ${sysconfdir}.
+# mcs_test (in the same package) drives libmcs without ARC/QACT.
+PACKAGECONFIG[mcs] = "--with-mcs --with-mcs-config-path=${sysconfdir}, --without-mcs, tinyalsa expat audioreach-audio-utils audioreach-conf"
+PACKAGECONFIG:append:qcom = " mcs"
+
+PACKAGES =+ "${PN}-mcs"
+FILES:${PN}-mcs = "${libdir}/libmcs.so ${bindir}/mcs_test"
+# opened by name with dlopen(), no versioned SONAME
+INSANE_SKIP:${PN}-mcs = "dev-so"
+RRECOMMENDS:${PN}:append = "${@bb.utils.contains('PACKAGECONFIG', 'mcs', ' ${PN}-mcs', '', d)}"
+
 inherit autotools pkgconfig
 RRECOMMENDS:${PN} = " \
    kernel-module-audio-pkt \
