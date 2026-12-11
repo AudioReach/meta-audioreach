@@ -37,9 +37,14 @@ jobs:
               find "${SSTATE_DIR}" -mindepth 1 -type d -empty -delete
             fi
             if [ -d "${DL_DIR}" ]; then
-              echo "Cleaning downloads files older than 30 days in ${DL_DIR}"
-              find "${DL_DIR}" -type f -mtime +30 -delete
-              find "${DL_DIR}" -mindepth 1 -type d -empty -delete
+              # The git2 clones are not aged by file: an old, unchanged object
+              # or ref would be deleted from a clone that is still in use and
+              # leave it broken ("not a git repository" in do_fetch). The
+              # git2_*.tar.gz mirror tarballs are in DL_DIR itself and still
+              # expire.
+              echo "Cleaning downloads files older than 30 days in ${DL_DIR}, except git2"
+              find "${DL_DIR}" -type f -mtime +30 -not -path "${DL_DIR}/git2/*" -delete
+              find "${DL_DIR}" -mindepth 1 -type d -empty -not -path "${DL_DIR}/git2" -not -path "${DL_DIR}/git2/*" -delete
             fi
           done
           echo "Cleanup complete."
