@@ -27,6 +27,7 @@ PACKAGECONFIG[are_on_apps] = "--with-are-on-apps, --without-are-on-apps"
 PACKAGECONFIG[mdsp_proc] = "--with-mdsp-proc, --without-mdsp-proc"
 
 PACKAGECONFIG:append:shikra-evk = " mdsp_proc"
+PACKAGECONFIG:append:shikra-evk-open-fw = " mdsp_proc"
 
 inherit autotools pkgconfig
 RRECOMMENDS:${PN} = " \
