@@ -26,8 +26,10 @@ PACKAGECONFIG:append:qcom = " audio_dma_support"
 PACKAGECONFIG[are_on_apps] = "--with-are-on-apps, --without-are-on-apps"
 PACKAGECONFIG[mdsp_proc] = "--with-mdsp-proc, --without-mdsp-proc"
 
-PACKAGECONFIG:append:shikra-evk = " mdsp_proc"
-PACKAGECONFIG:append:shikra-evk-open-fw = " mdsp_proc"
+# Keyed on the SoC family (SOC_FAMILY is a machine override), not on a machine
+# name, so that every Shikra board gets MDSP support and not only the
+# reference machines.
+PACKAGECONFIG:append:shikra = " mdsp_proc"
 
 inherit autotools pkgconfig
 RRECOMMENDS:${PN} = " \
