@@ -252,28 +252,6 @@ jobs:
           build_id: ${{ github.run_id }}
           gh_token: ${{ secrets.GITHUB_TOKEN }}
           summary_file_name: test_job_summary
-      
-      # Download ALL matching summary artifacts from parallel jobs and put into one folder.
-      - name: Download Summaries
-        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
-        with:
-          pattern: test_job_summary*          # match all parallel summaries
-          merge-multiple: true                # place all matched artifact contents into a single folder
-          path: summaries
-
-      - name: Publish Test Job Details
-        run: |
-          shopt -s nullglob
-          files=(summaries/test_job_summary*)
-          if [ ${#files[@]} -eq 0 ]; then
-            echo ":warning: No test job summaries were found to publish." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-
-          for f in "${files[@]}"; do
-            cat "$f" >> "$GITHUB_STEP_SUMMARY"
-            echo "" >> "$GITHUB_STEP_SUMMARY"
-          done
 
  report_result:
     name: Report tests result
