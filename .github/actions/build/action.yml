@@ -172,7 +172,7 @@ runs:
               exit 1
             fi
             cp -L "$src" "$PUB_DIR/core-image-sato-${KAS_FILE}.rootfs.${ext}"
-            echo "${PUB_DIR}/core-image-sato-${KAS_FILE}.rootfs.${ext}" >> ${{ env.filepath }}
+            echo "${PUB_DIR}/core-image-sato-${KAS_FILE}.rootfs.${ext}" >> "$filepath"
           done
         else
           # For QCOM devices
