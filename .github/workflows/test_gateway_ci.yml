@@ -1,0 +1,188 @@
+name: test_gateway_ci
+
+# Temporary: runs the LAVA trigger of this branch against a finished build,
+# since trigger_lava_on_success only runs from master
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: post_merge_build run whose artifacts are tested
+        required: false
+        default: "50254684273"
+  push:
+    branches: [ci]
+    paths: [.github/workflows/test_gateway_ci.yml]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  prepare_matrix:
+    runs-on: ubuntu-latest
+    outputs:
+      test_matrix: ${{ steps.matrix.outputs.test_matrix }}
+      build_urls: ${{ steps.read_url.outputs.build_urls }}
+
+    steps:
+      - name: Download test matrix artifact
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        with:
+          name: test-matrix
+          run-id: ${{ inputs.run_id || '50254684273' }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Download legacy presigned URL artifacts (txt)
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        with:
+          pattern: presigned_url_*.txt
+          run-id: ${{ inputs.run_id || '50254684273' }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: presigned_urls_txt
+          merge-multiple: true
+
+      - name: Download current presigned URL artifacts (json)
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        with:
+          pattern: "*_presigned_urls.json"
+          run-id: ${{ inputs.run_id || '50254684273' }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: presigned_urls_json
+          merge-multiple: true
+
+      - name: Download artifacts gateway URL artifacts (json)
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        with:
+          pattern: "*_lava_urls.json"
+          run-id: ${{ inputs.run_id || '50254684273' }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: lava_urls_json
+          merge-multiple: true
+
+      - name: Read matrix JSON
+        id: matrix
+        shell: bash
+        run: |
+          test -f test_matrix.json
+          MATRIX=$(cat test_matrix.json)
+          echo "test_matrix=$MATRIX" >> "$GITHUB_OUTPUT"
+
+      - name: Read presigned URLs
+        id: read_url
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        with:
+          script: |
+            const fs = require('fs')
+            const path = require('path')
+            const txtDir = 'presigned_urls_txt'
+            const jsonDir = 'presigned_urls_json'
+            const urls = {}
+
+            // Read test matrix so we can map JSON artifact entries back to image names.
+            let images = []
+            const matrixPath = 'test_matrix.json'
+            if (fs.existsSync(matrixPath)) {
+              const matrixObj = JSON.parse(fs.readFileSync(matrixPath, 'utf8'))
+              if (Array.isArray(matrixObj)) {
+                images = matrixObj.map(x => x && x.kas_basename).filter(Boolean)
+              } else if (matrixObj && typeof matrixObj === 'object') {
+                images = Object.values(matrixObj).map(x => x && x.kas_basename).filter(Boolean)
+              }
+            }
+
+            // Legacy format support: presigned_url_<image>.txt artifacts
+            if (fs.existsSync(txtDir)) {
+              const txtEntries = fs.readdirSync(txtDir)
+              for (const entry of txtEntries) {
+                const fullPath = path.join(txtDir, entry)
+                if (fs.statSync(fullPath).isFile()) {
+                  const content = fs.readFileSync(fullPath, 'utf8').trim()
+                  if (content) {
+                    urls[entry] = content
+                  }
+                }
+              }
+            }
+
+            // Current format support: *_presigned_urls.json artifacts, and the
+            // *_lava_urls.json artifacts with the artifacts gateway URLs
+            const readJson = (dir, prefix) => {
+              if (!fs.existsSync(dir)) return
+              const jsonEntries = fs.readdirSync(dir).filter(name => name.endsWith('.json'))
+              for (const entry of jsonEntries) {
+                const fullPath = path.join(dir, entry)
+                if (!fs.statSync(fullPath).isFile()) continue
+
+                const data = JSON.parse(fs.readFileSync(fullPath, 'utf8'))
+                if (!data || typeof data !== 'object') continue
+
+                const fileEntries = Object.entries(data)
+                for (const image of images) {
+                  const key = `${prefix}_${image}.txt`
+                  if (urls[key]) continue
+
+                  // Prefer root filesystem archives and exclude vision archives when possible.
+                  // Match on "<image>." rather than a bare substring so a shorter identifier
+                  // (e.g. "rb3gen2-core-kit") can't accidentally match a longer sibling variant's
+                  // file (e.g. "rb3gen2-core-kit-6.18...").
+                  const preferred = fileEntries.find(([name]) =>
+                    name.includes(`${image}.`) &&
+                    (name.endsWith('.tar.gz') || name.endsWith('.tar.bz2')) &&
+                    !name.includes('vision')
+                  )
+                  const fallback = fileEntries.find(([name]) => name.includes(`${image}.`))
+                  const matched = preferred || fallback
+
+                  if (matched && matched[1]) {
+                    urls[key] = matched[1]
+                  }
+                }
+              }
+            }
+            readJson('presigned_urls_json', 'presigned_url')
+            readJson('lava_urls_json', 'lava_url')
+
+            // Pass on the gateway URLs only. A presigned URL is a credential and
+            // would show in the log of the job that gets it as an input, so it
+            // is kept just for the images that have no gateway URL
+            const picked = {}
+            for (const [name, url] of Object.entries(urls)) {
+              const gateway = name.replace(/^presigned_url_/, 'lava_url_')
+              if (name.startsWith('presigned_url_') && urls[gateway]) continue
+              picked[name] = url
+            }
+
+            if (Object.keys(urls).length === 0) {
+              throw new Error(
+                'No usable presigned URL artifacts were found. ' +
+                'Expected legacy presigned_url_*.txt or current *_presigned_urls.json artifacts ' +
+                `for run-id ${process.env.GITHUB_RUN_ID || 'unknown'}.`
+              )
+            }
+
+            core.info(`Resolved ${Object.keys(urls).length} build URL(s)`)
+            core.setOutput('build_urls', JSON.stringify(picked))
+
+      - name: Re-upload presigned URL artifacts
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: presigned_urls
+          path: |
+            presigned_urls_txt
+            presigned_urls_json
+            lava_urls_json
+
+  trigger_lava:
+    needs: prepare_matrix
+    permissions:
+      contents: read
+      checks: write
+      pull-requests: write
+      statuses: write
+    uses: Audioreach/meta-audioreach/.github/workflows/test.yml@ci
+    secrets:
+      LAVATOKEN: ${{ secrets.LAVATOKEN }}
+    with:
+      build_matrix: ${{ needs.prepare_matrix.outputs.test_matrix }}
+      build_urls: ${{ needs.prepare_matrix.outputs.build_urls }}
+      testplan: post-merge
