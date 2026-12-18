@@ -27,12 +27,34 @@ jobs:
       build_type: flat_build    # Remove build_command, use from matrix
       sstate_cache_dir: /efs/qli/meta-audioreach
 
+  filter_sdk_matrix:
+    needs: load_parameters
+    runs-on: ubuntu-latest
+    outputs:
+      sdk_matrix: ${{ steps.filter.outputs.sdk_matrix }}
+    steps:
+      - id: filter
+        shell: bash
+        env:
+          MATRIX: ${{ needs.load_parameters.outputs.build_matrix }}
+        run: |
+          # One SDK per kernel serves every target: the rb3gen2-core-kit
+          # SDK of the default kernel and the one of the 6.18 kernel.
+          SDK_MATRIX=$(echo "$MATRIX" | jq -c '
+            map(select(.selector == "rb3gen2-core-kit"
+                       or .selector == "rb3gen2-core-kit-6.18"))')
+          echo "SDK matrix:"
+          echo "$SDK_MATRIX" | jq .
+          echo "sdk_matrix=$SDK_MATRIX" >> "$GITHUB_OUTPUT"
+
   sdk_build:
-    needs: [load_parameters, flat_build]
+    needs: [load_parameters, filter_sdk_matrix, flat_build]
+    # Run the SDK build also when a flat build of another target failed.
+    if: ${{ !cancelled() && needs.filter_sdk_matrix.result == 'success' }}
     uses: ./.github/workflows/build.yml
     secrets: inherit
     with:
-      build_matrix: ${{ needs.load_parameters.outputs.build_matrix }}
+      build_matrix: ${{ needs.filter_sdk_matrix.outputs.sdk_matrix }}
       build_type: sdk_build    # Remove build_command, use from matrix
       sstate_cache_dir: /efs/qli/meta-audioreach
 
