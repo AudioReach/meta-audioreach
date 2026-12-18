@@ -15,9 +15,16 @@ inputs:
   
   # Build URL
   build_url:
-    description: 'Presigned URL for the build artifact'
+    description: 'URL of the build artifact (artifacts gateway URL, or presigned S3 URL from older runs)'
     required: true
   
+  # Artifact downloads in the LAVA job go through the gateway, which
+  # authenticates the LAVA remote artifact token sent in the auth header
+  audio_clips_url:
+    description: 'URL of the AudioClips archive (through the gateway)'
+    required: false
+    default: 'https://qli-prod-artifacts.qualcomm.com/qli-prd-audior-gh-artifacts/AudioReach/AudioClips/AudioClips.tar.gz'
+
   # LAVA configuration
   distro_name:
     description: 'Distribution name for lava-test-plans'
@@ -102,6 +109,7 @@ runs:
         MACHINE_NAME: ${{ inputs.machine_name }}
         KAS_BASENAME: ${{ inputs.kas_basename }}
         BUILD_URL: ${{ inputs.build_url }}
+        AUDIO_CLIPS_URL: ${{ inputs.audio_clips_url }}
         RUN_ID: ${{ inputs.run_id }}
         RUN_ATTEMPT: ${{ inputs.run_attempt }}
         PREFIX: ${{ inputs.prefix }}
@@ -147,8 +155,14 @@ runs:
           echo "OS_INFO=qcom-distro"
           echo "BUILD_NUMBER=${RUN_ID}-${RUN_ATTEMPT}"
           echo "DOCKER_IMAGE_POSTPROCESS=ghcr.io/foundriesio/lava-lmp-sign:main"
-          echo "AUTH_HEADER_NAME=Authentication"
-          echo "AUTH_HEADER_TOKEN=Q_GITHUB_TOKEN"
+          # LAVA swaps the token name for the secret when downloading; the
+          # gateway checks it, so the job carries no presigned credentials
+          echo "AUTH_HEADER_NAME=QLIAuthorization"
+          echo "AUTH_HEADER_TOKEN=Q_QLI_S3_TOKEN"
+          echo "AUDIO_CLIPS_URL=${AUDIO_CLIPS_URL}"
+          # qdl.jinja2 decides the overlay headers before master.jinja2 turns
+          # use_download_headers on, so AudioClips would be fetched without it
+          echo "overlay_use_download_headers=true"
           echo "TEST_DEFINITIONS_REPOSITORY=https://github.com/qualcomm-linux/qcom-linux-testkit/"
           echo "FLASHER_DEVICE_TYPE=qcs"
           echo "AUDIO_CLIPS_BASE_DIR=/home/AudioClips/"
