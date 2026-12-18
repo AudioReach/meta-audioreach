@@ -121,18 +121,27 @@ jobs:
             const urls = JSON.parse(process.env.BUILD_URLS_JSON || '{}')
             const image = process.env.KAS_BASENAME
 
-            const key = `presigned_url_${image}.txt`
-            const matched = urls[key]
+            // Prefer the artifacts gateway URL; runs from before it was
+            // added only have the presigned URL
+            const gateway = urls[`lava_url_${image}.txt`]
+            const matched = gateway || urls[`presigned_url_${image}.txt`]
 
             if (!matched) {
               throw new Error(`No exact build URL found for build variant: ${image}`)
             }
 
-            console.log(`Using URL for ${image}: ${matched}`)
+            // A presigned URL works for anyone who sees it: keep it out of the logs
+            if (!gateway) {
+              core.setSecret(matched)
+            }
+
+            console.log(`Using the ${gateway ? 'artifacts gateway' : 'presigned'} URL for ${image}`)
             core.setOutput('build_url', matched)
+            core.setOutput('gateway', gateway ? 'true' : 'false')
 
       - name: Re-presign build URL
         id: represign_build_url
+        if: ${{ steps.get_build_url.outputs.gateway != 'true' }}
         shell: bash
         env:
           STALE_URL: ${{ steps.get_build_url.outputs.build_url }}
@@ -164,12 +173,12 @@ jobs:
       - name: Print trigger info
         env:
           EVENT_NAME: ${{ github.event_name }}
-          BUILD_URL: ${{ steps.represign_build_url.outputs.build_url }}
+          BUILD_URL: ${{ steps.represign_build_url.outputs.build_url || steps.get_build_url.outputs.build_url }}
           IMAGE_NAME: ${{ matrix.build_matrix.image_name }}
           MACHINE_NAME: ${{ matrix.build_matrix.machine_name }}
         run: |
           echo "Triggered by \"$EVENT_NAME\""
-          echo "Build URL: \"$BUILD_URL\""
+          echo "Build URL: set (${#BUILD_URL} characters)"
           echo "Image: \"$IMAGE_NAME\""
           echo "Machine: \"$MACHINE_NAME\""
       
@@ -180,7 +189,7 @@ jobs:
           image_name: ${{ matrix.build_matrix.image_name }}
           machine_name: ${{ matrix.build_matrix.machine_name }}
           kas_basename: ${{ matrix.build_matrix.kas_basename }}
-          build_url: ${{ steps.represign_build_url.outputs.build_url }}
+          build_url: ${{ steps.represign_build_url.outputs.build_url || steps.get_build_url.outputs.build_url }}
           distro_name: ${{ inputs.distro_name }}
           kernel: ${{ inputs.kernel }}
           testplan: ${{ inputs.testplan }}
