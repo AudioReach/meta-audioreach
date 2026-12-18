@@ -117,18 +117,27 @@ jobs:
             const urls = JSON.parse(process.env.BUILD_URLS_JSON || '{}')
             const image = process.env.KAS_BASENAME
 
-            const key = `presigned_url_${image}.txt`
-            const matched = urls[key]
+            // Prefer the artifacts gateway URL; runs from before it was
+            // added only have the presigned URL
+            const gateway = urls[`lava_url_${image}.txt`]
+            const matched = gateway || urls[`presigned_url_${image}.txt`]
 
             if (!matched) {
               throw new Error(`No exact build URL found for build variant: ${image}`)
             }
 
-            console.log(`Using URL for ${image}: ${matched}`)
+            // A presigned URL works for anyone who sees it: keep it out of the logs
+            if (!gateway) {
+              core.setSecret(matched)
+            }
+
+            console.log(`Using the ${gateway ? 'artifacts gateway' : 'presigned'} URL for ${image}`)
             core.setOutput('build_url', matched)
+            core.setOutput('gateway', gateway ? 'true' : 'false')
 
       - name: Re-presign build URL
         id: represign_build_url
+        if: ${{ steps.get_build_url.outputs.gateway != 'true' }}
         shell: bash
         env:
           STALE_URL: ${{ steps.get_build_url.outputs.build_url }}
@@ -160,12 +169,12 @@ jobs:
       - name: Print trigger info
         env:
           EVENT_NAME: ${{ github.event_name }}
-          BUILD_URL: ${{ steps.represign_build_url.outputs.build_url }}
+          BUILD_URL: ${{ steps.represign_build_url.outputs.build_url || steps.get_build_url.outputs.build_url }}
           IMAGE_NAME: ${{ matrix.build_matrix.image_name }}
           MACHINE_NAME: ${{ matrix.build_matrix.machine_name }}
         run: |
           echo "Triggered by \"$EVENT_NAME\""
-          echo "Build URL: \"$BUILD_URL\""
+          echo "Build URL: set (${#BUILD_URL} characters)"
           echo "Image: \"$IMAGE_NAME\""
           echo "Machine: \"$MACHINE_NAME\""
       
@@ -176,7 +185,7 @@ jobs:
           image_name: ${{ matrix.build_matrix.image_name }}
           machine_name: ${{ matrix.build_matrix.machine_name }}
           kas_basename: ${{ matrix.build_matrix.kas_basename }}
-          build_url: ${{ steps.represign_build_url.outputs.build_url }}
+          build_url: ${{ steps.represign_build_url.outputs.build_url || steps.get_build_url.outputs.build_url }}
           distro_name: ${{ inputs.distro_name }}
           kernel: ${{ inputs.kernel }}
           testplan: ${{ inputs.testplan }}
@@ -243,28 +252,6 @@ jobs:
           build_id: ${{ github.run_id }}
           gh_token: ${{ secrets.GITHUB_TOKEN }}
           summary_file_name: test_job_summary
-      
-      # Download ALL matching summary artifacts from parallel jobs and put into one folder.
-      - name: Download Summaries
-        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
-        with:
-          pattern: test_job_summary*          # match all parallel summaries
-          merge-multiple: true                # place all matched artifact contents into a single folder
-          path: summaries
-
-      - name: Publish Test Job Details
-        run: |
-          shopt -s nullglob
-          files=(summaries/test_job_summary*)
-          if [ ${#files[@]} -eq 0 ]; then
-            echo ":warning: No test job summaries were found to publish." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-
-          for f in "${files[@]}"; do
-            cat "$f" >> "$GITHUB_STEP_SUMMARY"
-            echo "" >> "$GITHUB_STEP_SUMMARY"
-          done
 
  report_result:
     name: Report tests result
