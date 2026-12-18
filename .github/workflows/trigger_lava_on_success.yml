@@ -2,7 +2,7 @@ name: trigger_lava_on_success
 
 on:
   workflow_run:
-    workflows: ["pre_merge_build", "post_merge_build"]
+    workflows: ["pre_merge_build", "post_merge_build", "nightly_build"]
     types:
       - completed
 
@@ -162,5 +162,20 @@ jobs:
     with:
       build_matrix: ${{ needs.prepare_matrix.outputs.test_matrix }}
       build_urls: ${{ needs.prepare_matrix.outputs.build_urls }}
-      testplan: ${{ github.event.workflow_run.name == 'post_merge_build' && 'post-merge' || 'pre-merge' }}
+      testplan: ${{ (github.event.workflow_run.name == 'post_merge_build' || github.event.workflow_run.name == 'nightly_build') && 'post-merge' || 'pre-merge' }}
       report_sha: ${{ github.event.workflow_run.head_sha }}
+
+  # The LAVA results are artifacts of this run, so they can only be published
+  # from here and not from the build workflow, which is complete by now.
+  publish_results:
+    if: ${{ !cancelled() && needs.prepare_matrix.result == 'success' && github.event.workflow_run.name == 'nightly_build' }}
+    needs: [prepare_matrix, trigger_lava]
+    permissions:
+      actions: read
+      checks: write
+      contents: read
+    uses: ./.github/workflows/publish_results.yml
+    with:
+      test_matrix: ${{ needs.prepare_matrix.outputs.test_matrix }}
+      commit: ${{ github.event.workflow_run.head_sha }}
+      event_name: ${{ github.event.workflow_run.event }}

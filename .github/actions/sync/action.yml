@@ -4,7 +4,7 @@ description: Checks out the correct code depending on event and repo context.
 
 inputs:
   event_name:
-    description: Event type that triggered the workflow (e.g., pull_request, push, workflow_call)
+    description: Event type that triggered the workflow (e.g., pull_request, push, schedule, workflow_call)
     required: true
   pr_ref:
     description: PR branch ref (e.g., feature/my-feature)
@@ -27,8 +27,8 @@ runs:
         ref: ${{ inputs.pr_ref }}
         repository: ${{ inputs.pr_repo }}
 
-    - name: Checkout master (push)
-      if: ${{ (inputs.event_name == 'push' || inputs.event_name == 'workflow_call') && inputs.base_ref != '' }}
+    - name: Checkout master (push or schedule)
+      if: ${{ (inputs.event_name == 'push' || inputs.event_name == 'schedule' || inputs.event_name == 'workflow_call') && inputs.base_ref != '' }}
       uses: actions/checkout@v4
       with:
         fetch-depth: 0
