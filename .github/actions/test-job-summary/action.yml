@@ -305,6 +305,20 @@ runs:
               printf '| [%s](%s) | %s | %s | %s |\n' "${JOB_ID}" "${JOB_URL}" "${JOB_DEVICE_TYPE}" "${JOB_STATE}" "${JOB_HEALTH}" >> "${SUMMARY_FILE}"
           done
 
+      - name: Publish to the job summary
+        shell: bash
+        env:
+          SUMMARY_FILE: "${{ inputs.summary_file_name }}"
+        run: |
+          set -euo pipefail
+          # Written here instead of downloading the uploaded artifact again,
+          # which can fail right after the upload
+          if [ -s "${SUMMARY_FILE}" ]; then
+            cat "${SUMMARY_FILE}" >> "${GITHUB_STEP_SUMMARY}"
+          else
+            echo ":warning: No test job summaries were found to publish." >> "${GITHUB_STEP_SUMMARY}"
+          fi
+
       - name: Upload summary
         id: upload-summary
         uses: actions/upload-artifact@v6
