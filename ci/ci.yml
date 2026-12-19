@@ -6,3 +6,7 @@ header:
     - ci/meta-qcom.yml
     - repo: meta-qcom
       file: ci/ci.yml
+
+local_conf_header:
+  warm-sstate: |
+    SSTATE_MIRRORS:prepend = "file://.* file:///efs/qli/meta-audioreach/wrynose/sstate-cache/PATH "

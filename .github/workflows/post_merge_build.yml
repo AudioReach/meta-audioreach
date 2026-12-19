@@ -8,6 +8,11 @@ on:
         required: false
         type: string
         default: 'post-merge'
+      targets:
+        description: 'Comma separated selectors to build; empty = every new -6.18 target'
+        required: false
+        type: string
+        default: ''
   push:
     branches:
       - wrynose
@@ -18,26 +23,50 @@ jobs:
   load_parameters:
     uses: ./.github/workflows/loading.yml
 
-  flat_build:
+  filter_build_matrix:
     needs: load_parameters
+    runs-on: ubuntu-latest
+    outputs:
+      build_matrix: ${{ steps.filter.outputs.build_matrix }}
+    steps:
+      - id: filter
+        shell: bash
+        env:
+          MATRIX: ${{ needs.load_parameters.outputs.build_matrix }}
+          TARGETS: ${{ inputs.targets }}
+        run: |
+          FILTERED=$(echo "$MATRIX" | jq -c --arg t "$TARGETS" '
+            ($t | split(",") | map(gsub("^\\s+|\\s+$"; "")) | map(select(. != ""))) as $want
+            | map(select(
+                if ($want | length) > 0 then (.selector as $s | $want | index($s) != null)
+                else ((.selector | endswith("-6.18")) and .selector != "rb3gen2-core-kit-6.18")
+                end))')
+          echo "$FILTERED" | jq .
+          test "$(echo "$FILTERED" | jq length)" -gt 0
+          echo "build_matrix=$FILTERED" >> "$GITHUB_OUTPUT"
+
+  flat_build:
+    needs: [load_parameters, filter_build_matrix]
     uses: ./.github/workflows/build.yml
     secrets: inherit
     with:
-      build_matrix: ${{ needs.load_parameters.outputs.build_matrix }}
+      build_matrix: ${{ needs.filter_build_matrix.outputs.build_matrix }}
       build_type: flat_build    # Remove build_command, use from matrix
       sstate_cache_dir: /efs/qli/meta-audioreach
 
   sdk_build:
-    needs: [load_parameters, flat_build]
+    needs: [load_parameters, filter_build_matrix, flat_build]
+    # Build the SDKs also when the flat build of another target failed.
+    if: ${{ !cancelled() && needs.filter_build_matrix.result == 'success' }}
     uses: ./.github/workflows/build.yml
     secrets: inherit
     with:
-      build_matrix: ${{ needs.load_parameters.outputs.build_matrix }}
+      build_matrix: ${{ needs.filter_build_matrix.outputs.build_matrix }}
       build_type: sdk_build    # Remove build_command, use from matrix
       sstate_cache_dir: /efs/qli/meta-audioreach
 
   filter_test_matrix:
-    needs: load_parameters
+    needs: [load_parameters, filter_build_matrix]
     runs-on: ubuntu-latest
     outputs:
       test_matrix: ${{ steps.filter.outputs.test_matrix }}
@@ -45,7 +74,7 @@ jobs:
       - id: filter
         shell: bash
         run: |
-          MATRIX='${{ needs.load_parameters.outputs.build_matrix }}'
+          MATRIX='${{ needs.filter_build_matrix.outputs.build_matrix }}'
           echo "RAW build_matrix:"
           echo "$MATRIX"
           echo "Validating JSON..."

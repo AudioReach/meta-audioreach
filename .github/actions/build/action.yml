@@ -92,6 +92,11 @@ runs:
           dl_dir="${base}/downloads"
           mkdir -p "${sstate_dir}" "${dl_dir}"
           mount_args="-v ${sstate_dir}:${sstate_dir} -v ${dl_dir}:${dl_dir}"
+          # Read-only second sstate source: the cache of the wrynose branch
+          warm="${CACHE_BASE%/}/wrynose/sstate-cache"
+          if [ -d "${warm}" ] && [ "${warm}" != "${sstate_dir}" ]; then
+            mount_args="${mount_args} -v ${warm}:${warm}:ro"
+          fi
         fi
         {
           printf 'sstate_dir=%s\n' "${sstate_dir}"
