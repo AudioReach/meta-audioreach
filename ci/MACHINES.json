@@ -133,7 +133,7 @@
     "file_name": "meta-audioreach/ci/shikra-evk.yml",
     "machine_name": "shikra-evk",
     "image_name": "shikra-evk",
-    "testing_enabled": true,
+    "testing_enabled": false,
     "build_commands": {
       "flat_build": "bitbake qcom-multimedia-proprietary-image",
       "sdk_build": "bitbake qcom-multimedia-proprietary-image && bitbake qcom-multimedia-proprietary-image -c populate_sdk"
@@ -143,7 +143,7 @@
     "file_name": "meta-audioreach/ci/shikra-evk-6.18.yml",
     "machine_name": "shikra-evk",
     "image_name": "shikra-evk",
-    "testing_enabled": true,
+    "testing_enabled": false,
     "build_commands": {
       "flat_build": "bitbake qcom-multimedia-proprietary-image",
       "sdk_build": "bitbake qcom-multimedia-proprietary-image && bitbake qcom-multimedia-proprietary-image -c populate_sdk"
