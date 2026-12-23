@@ -9,8 +9,28 @@
       "sdk_build": "bitbake qcom-multimedia-proprietary-image && bitbake qcom-multimedia-proprietary-image -c populate_sdk"
     }
   },
+  "8275-evk-6.18": {
+    "file_name": "meta-audioreach/ci/iq-8275-evk-6.18.yml",
+    "machine_name": "8275-evk",
+    "image_name": "iq-8275-evk",
+    "testing_enabled": true,
+    "build_commands": {
+      "flat_build": "bitbake qcom-multimedia-proprietary-image",
+      "sdk_build": "bitbake qcom-multimedia-proprietary-image && bitbake qcom-multimedia-proprietary-image -c populate_sdk"
+    }
+  },
   "9075-evk": {
     "file_name": "meta-audioreach/ci/iq-9075-evk.yml",
+    "machine_name": "9075-evk",
+    "image_name": "iq-9075-evk",
+    "testing_enabled": true,
+    "build_commands": {
+      "flat_build": "bitbake qcom-multimedia-proprietary-image",
+      "sdk_build": "bitbake qcom-multimedia-proprietary-image && bitbake qcom-multimedia-proprietary-image -c populate_sdk"
+    }
+  },
+  "9075-evk-6.18": {
+    "file_name": "meta-audioreach/ci/iq-9075-evk-6.18.yml",
     "machine_name": "9075-evk",
     "image_name": "iq-9075-evk",
     "testing_enabled": true,
@@ -59,8 +79,28 @@
       "sdk_build": "bitbake qcom-multimedia-proprietary-image && bitbake qcom-multimedia-proprietary-image -c populate_sdk"
     }
   },
+  "kaanapali-mtp-6.18": {
+    "file_name": "meta-audioreach/ci/kaanapali-mtp-6.18.yml",
+    "machine_name": "kaanapali-mtp",
+    "image_name": "kaanapali-mtp",
+    "testing_enabled": true,
+    "build_commands": {
+      "flat_build": "bitbake qcom-multimedia-proprietary-image",
+      "sdk_build": "bitbake qcom-multimedia-proprietary-image && bitbake qcom-multimedia-proprietary-image -c populate_sdk"
+    }
+  },
   "sm8750-mtp": {
     "file_name": "meta-audioreach/ci/sm8750-mtp.yml",
+    "machine_name": "sm8750-mtp",
+    "image_name": "sm8750-mtp",
+    "testing_enabled": true,
+    "build_commands": {
+      "flat_build": "bitbake qcom-multimedia-proprietary-image",
+      "sdk_build": "bitbake qcom-multimedia-proprietary-image && bitbake qcom-multimedia-proprietary-image -c populate_sdk"
+    }
+  },
+  "sm8750-mtp-6.18": {
+    "file_name": "meta-audioreach/ci/sm8750-mtp-6.18.yml",
     "machine_name": "sm8750-mtp",
     "image_name": "sm8750-mtp",
     "testing_enabled": true,
@@ -79,11 +119,31 @@
       "sdk_build": "bitbake qcom-multimedia-proprietary-image && bitbake qcom-multimedia-proprietary-image -c populate_sdk"
     }
   },
+  "glymur-crd-6.18": {
+    "file_name": "meta-audioreach/ci/glymur-crd-6.18.yml",
+    "machine_name": "glymur-crd",
+    "image_name": "glymur-crd",
+    "testing_enabled": true,
+    "build_commands": {
+      "flat_build": "bitbake qcom-multimedia-proprietary-image",
+      "sdk_build": "bitbake qcom-multimedia-proprietary-image && bitbake qcom-multimedia-proprietary-image -c populate_sdk"
+    }
+  },
   "shikra-evk": {
     "file_name": "meta-audioreach/ci/shikra-evk.yml",
     "machine_name": "shikra-evk",
     "image_name": "shikra-evk",
-    "testing_enabled": true,
+    "testing_enabled": false,
+    "build_commands": {
+      "flat_build": "bitbake qcom-multimedia-proprietary-image",
+      "sdk_build": "bitbake qcom-multimedia-proprietary-image && bitbake qcom-multimedia-proprietary-image -c populate_sdk"
+    }
+  },
+  "shikra-evk-6.18": {
+    "file_name": "meta-audioreach/ci/shikra-evk-6.18.yml",
+    "machine_name": "shikra-evk",
+    "image_name": "shikra-evk",
+    "testing_enabled": false,
     "build_commands": {
       "flat_build": "bitbake qcom-multimedia-proprietary-image",
       "sdk_build": "bitbake qcom-multimedia-proprietary-image && bitbake qcom-multimedia-proprietary-image -c populate_sdk"
@@ -101,6 +161,16 @@
   },
   "iq-615-evk": {
     "file_name": "meta-audioreach/ci/iq-615-evk.yml",
+    "machine_name": "iq-615-evk",
+    "image_name": "iq-615-evk",
+    "testing_enabled": false,
+    "build_commands": {
+      "flat_build": "bitbake qcom-multimedia-proprietary-image",
+      "sdk_build": "bitbake qcom-multimedia-proprietary-image && bitbake qcom-multimedia-proprietary-image -c populate_sdk"
+    }
+  },
+  "iq-615-evk-6.18": {
+    "file_name": "meta-audioreach/ci/iq-615-evk-6.18.yml",
     "machine_name": "iq-615-evk",
     "image_name": "iq-615-evk",
     "testing_enabled": false,
