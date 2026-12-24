@@ -9,7 +9,7 @@ SRC_URI = "git://github.com/AudioReach/audioreach-kernel.git;protocol=https;bran
            file://audioreach.rules \
            file://asoc-blacklist.conf \
     "
-SRCREV = "9b23d8c3f3796a9c85ed909b2cf3eea1d7bd344b"
+SRCREV = "08683c726d2bb61e85c1e7b84f48207b64f802c7"
 
 inherit module
 
