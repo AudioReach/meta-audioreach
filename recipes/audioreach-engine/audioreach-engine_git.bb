@@ -2,7 +2,7 @@ SUMMARY = "AudioReach Engine"
 HOMEPAGE = "https://github.com/Audioreach/audioreach-engine"
 
 LICENSE = "BSD-3-Clause-Clear"
-LIC_FILES_CHKSUM = "file://LICENSE;md5=bfb3270a92a12aa0191799bb8287a677"
+LIC_FILES_CHKSUM = "file://LICENSE;md5=9085453fa536b8161fef86f0f79cc799"
 
 SRCREV = "${AUTOREV}"
 PV = "1.0+git${SRCPV}"
