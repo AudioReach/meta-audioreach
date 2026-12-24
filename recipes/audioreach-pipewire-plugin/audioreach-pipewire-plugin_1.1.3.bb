@@ -4,7 +4,7 @@ DESCRIPTION = "Pipewire plugin for AudioReach to enable PAL card integration and
 LICENSE = "BSD-3-Clause"
 LIC_FILES_CHKSUM = "file://LICENSE;md5=91f36d19ef812a054b22d918288de2b5"
 
-SRCREV = "5c4a5d2dc5abf223136b2d1fe632b4df4796b872"
+SRCREV = "c54c91982e4e621970c8a7ebe23b25ddc53c99a5"
 SRC_URI = "git://github.com/AudioReach/audioreach-pipewire-plugin.git;protocol=https;branch=master;tag=v${PV}"
 
 inherit autotools pkgconfig
