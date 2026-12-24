@@ -3,7 +3,7 @@ SUMMARY = "AudioReach Graph Service"
 LICENSE = "BSD-3-Clause"
 LIC_FILES_CHKSUM = "file://LICENSE;md5=ef516c5438f1b599326a5e207572f477"
 
-SRCREV = "f50c31e2d0b082f3c50ae01c8a2559606fd9c7f1"
+SRCREV = "fbc1ab4cdd01384cc133e863037ee88fb0d49fbb"
 SRC_URI = "git://git@github.com/Audioreach/audioreach-graphservices.git;protocol=https;branch=master;tag=v${PV}"
 
 DEPENDS = "glib-2.0"
