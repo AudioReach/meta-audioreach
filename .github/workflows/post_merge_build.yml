@@ -1,6 +1,7 @@
 ---
 name: post_merge_build
 on:
+  workflow_call:
   workflow_dispatch:
     inputs:
       testplan:
