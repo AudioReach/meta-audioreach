@@ -1,0 +1,34 @@
+---
+name: Backport merged pull request
+
+# Backports a merged pull request to the wrynose branch when it carries the
+# label "backport wrynose" at the time it is merged.
+on:
+  # pull_request_target is required here: the workflow must run with a write
+  # token after the pull request is closed. It only acts on merged pull
+  # requests (see the job condition) and checks out the base repository, so
+  # no pull-request-controlled code is ever executed.
+  pull_request_target: # zizmor: ignore[dangerous-triggers]
+    types: [closed]
+
+permissions: {}
+
+jobs:
+  backport:
+    name: Backport pull request
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # so it can push the backport branch and comment
+      pull-requests: write # so it can create pull requests
+    # Don't run on pull requests that are not merged
+    if: >
+      github.event.pull_request.merged == true &&
+      github.event.pull_request.base.ref == 'master'
+    steps:
+      # backport-action pushes the backport branch with these credentials
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 # zizmor: ignore[artipacked]
+      - name: Create backport pull requests
+        uses: korthout/backport-action@7c3f6cd5843cac11bc59a04a1b7699af93261670 # v4.5.0
+        with:
+          label_pattern: "^backport (wrynose)$"
+          branch_name: "backport/${pull_number}-to-${target_branch}"
