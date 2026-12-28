@@ -51,6 +51,15 @@ jobs:
           path: presigned_urls_json
           merge-multiple: true
 
+      - name: Download artifacts gateway URL artifacts (json)
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        with:
+          pattern: "*_lava_urls.json"
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: lava_urls_json
+          merge-multiple: true
+
       - name: Read matrix JSON
         id: matrix
         shell: bash
@@ -96,11 +105,13 @@ jobs:
               }
             }
 
-            // Current format support: *_presigned_urls.json artifacts
-            if (fs.existsSync(jsonDir)) {
-              const jsonEntries = fs.readdirSync(jsonDir).filter(name => name.endsWith('.json'))
+            // Current format support: *_presigned_urls.json artifacts, and the
+            // *_lava_urls.json artifacts with the artifacts gateway URLs
+            const readJson = (dir, prefix) => {
+              if (!fs.existsSync(dir)) return
+              const jsonEntries = fs.readdirSync(dir).filter(name => name.endsWith('.json'))
               for (const entry of jsonEntries) {
-                const fullPath = path.join(jsonDir, entry)
+                const fullPath = path.join(dir, entry)
                 if (!fs.statSync(fullPath).isFile()) continue
 
                 const data = JSON.parse(fs.readFileSync(fullPath, 'utf8'))
@@ -108,7 +119,7 @@ jobs:
 
                 const fileEntries = Object.entries(data)
                 for (const image of images) {
-                  const key = `presigned_url_${image}.txt`
+                  const key = `${prefix}_${image}.txt`
                   if (urls[key]) continue
 
                   // Prefer root filesystem archives and exclude vision archives when possible.
@@ -129,6 +140,18 @@ jobs:
                 }
               }
             }
+            readJson('presigned_urls_json', 'presigned_url')
+            readJson('lava_urls_json', 'lava_url')
+
+            // Pass on the gateway URLs only. A presigned URL is a credential and
+            // would show in the log of the job that gets it as an input, so it
+            // is kept just for the images that have no gateway URL
+            const picked = {}
+            for (const [name, url] of Object.entries(urls)) {
+              const gateway = name.replace(/^presigned_url_/, 'lava_url_')
+              if (name.startsWith('presigned_url_') && urls[gateway]) continue
+              picked[name] = url
+            }
 
             if (Object.keys(urls).length === 0) {
               throw new Error(
@@ -139,7 +162,7 @@ jobs:
             }
 
             core.info(`Resolved ${Object.keys(urls).length} build URL(s)`)
-            core.setOutput('build_urls', JSON.stringify(urls))
+            core.setOutput('build_urls', JSON.stringify(picked))
 
       - name: Re-upload presigned URL artifacts
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
@@ -148,6 +171,7 @@ jobs:
           path: |
             presigned_urls_txt
             presigned_urls_json
+            lava_urls_json
 
   trigger_lava:
     needs: prepare_matrix
