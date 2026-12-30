@@ -4,7 +4,7 @@ HOMEPAGE = "https://github.com/Audioreach/audioreach-conf"
 LICENSE = "BSD-3-Clause"
 LIC_FILES_CHKSUM = "file://LICENSE;md5=849c526521c1203a789a87389d328892"
 
-SRCREV = "fe6e0eeb3fbd927003761bd9fc09786acf7bb429"
+SRCREV = "4200b65ebe3e105b6e514bc98093689d43551e21"
 
 SRC_URI = "git://github.com/Audioreach/audioreach-conf.git;protocol=https;branch=master;tag=v${PV}"
 
