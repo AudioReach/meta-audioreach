@@ -3,7 +3,7 @@ SUMMARY = "AudioReach Graph Manager"
 LICENSE = "BSD-3-Clause"
 LIC_FILES_CHKSUM = "file://LICENSE;md5=ef516c5438f1b599326a5e207572f477"
 
-SRCREV = "125e924cf4bc54a0455e7d78ce8876253c5f3c49"
+SRCREV = "672b972a73447af223e743c145fb14cd6fb6c0c9"
 SRC_URI = "git://git@github.com/Audioreach/audioreach-graphmgr.git;protocol=https;branch=master;tag=v${PV}"
 SRC_URI     += "file://agm_server.service"
 SRC_URI     += "file://agm-dbus.conf"
