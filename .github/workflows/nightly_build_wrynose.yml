@@ -1,0 +1,27 @@
+---
+name: Nightly Build Dispatcher (wrynose)
+
+on:
+  schedule:
+    # At 2:22 UTC every day - two hours after the nightly build of master, so
+    # that the two branches do not build at the same time. A schedule only
+    # fires for the default branch, so this dispatcher lives on master and
+    # starts nightly_build.yml on the wrynose branch.
+    - cron: "22 2 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  trigger-build:
+    if: github.repository_owner == 'AudioReach'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Trigger Nightly Build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh workflow run --repo "${GH_REPO}" --ref wrynose nightly_build.yml

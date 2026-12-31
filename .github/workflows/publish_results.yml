@@ -1,0 +1,96 @@
+---
+name: publish_results
+
+# Publishes the LAVA test results of a build as a check run on its commit.
+# The results are the JUnit files that test.yml saves as workflow artifacts,
+# one artifact per kas_basename, so this has to run in the same workflow run
+# as test.yml, after it.
+on:
+  workflow_call:
+    inputs:
+      test_matrix:
+        description: Test matrix that was passed to test.yml
+        required: true
+        type: string
+      commit:
+        description: Commit to publish the check run on
+        required: true
+        type: string
+      event_name:
+        description: Event that started the tested build
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  publish_test_results:
+    name: Publish Test Results
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      checks: write
+      contents: read
+    steps:
+      - name: List the results to publish
+        env:
+          TEST_MATRIX: ${{ inputs.test_matrix }}
+        run: |
+          printf '%s' "${TEST_MATRIX}" | jq -r '.[].kas_basename' | sort -u > targets.txt
+          if [ ! -s targets.txt ] || grep -qvE '^[A-Za-z0-9._-]+$' targets.txt; then
+            echo "Unusable kas_basename in the test matrix:"
+            cat targets.txt
+            exit 1
+          fi
+          cat targets.txt
+
+      # Only the result artifacts, they are named after the kas_basename.
+      # The other artifacts of the run hold the build URLs.
+      - name: Download the result files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          while read -r TARGET; do
+            gh run download "${GITHUB_RUN_ID}" --repo "${GITHUB_REPOSITORY}" \
+              --name "${TARGET}" --dir "results/${TARGET}" \
+              || echo "::warning::No test results artifact for ${TARGET}"
+          done < targets.txt
+
+      # A job that did not run to the end leaves no results, which could not
+      # fail the check. Report it as a failed LAVA job instead.
+      - name: Report the targets without results
+        run: |
+          while read -r TARGET; do
+            FILE="results/${TARGET}/${TARGET}.xml"
+            if grep -q '<testcase' "${FILE}" 2>/dev/null; then
+              continue
+            fi
+            echo "No test results for ${TARGET}"
+            mkdir -p "results/${TARGET}"
+            cat > "${FILE}" <<EOF
+          <?xml version="1.0" encoding="utf-8"?>
+          <testsuites>
+            <testsuite name="lava" tests="1" failures="1">
+              <testcase name="job" classname="lava.${TARGET}">
+                <failure message="No test results for ${TARGET}"/>
+              </testcase>
+            </testsuite>
+          </testsuites>
+          EOF
+          done < targets.txt
+
+      - name: Publish Test Results
+        uses: EnricoMi/publish-unit-test-result-action@c950f6fb443cb5af20a377fd0dfaa78838901040 # v2.23.0
+        with:
+          commit: ${{ inputs.commit }}
+          event_name: ${{ inputs.event_name }}
+          check_name: "Test Results (${{ inputs.event_name }})"
+          files: "${{ github.workspace }}/results/**/*.xml"
+          action_fail: true
+          action_fail_on_inconclusive: true
+          github_token: ${{ github.token }}
+          # The build is not a pull request, so there is nothing to comment on
+          comment_mode: "off"
+          report_individual_runs: true
+          report_suite_logs: any
